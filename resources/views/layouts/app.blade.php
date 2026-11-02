@@ -1,638 +1,815 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>@yield('title', 'KoperasiKu') | Sistem Informasi Koperasi</title>
+    <title>@yield('title', 'KoperasiKu') | AdminLTE</title>
 
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-</head>
+    <!-- Google Font -->
+    <link rel="stylesheet"
+          href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,600,700">
 
-<body class="koperasi-body">
+    <!-- Font Awesome -->
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
-    {{-- NAVBAR ATAS --}}
-    <nav class="navbar navbar-dark top-navbar shadow-sm">
-        <div class="container-fluid px-3 px-lg-4">
+    <!-- AdminLTE 3 -->
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
 
-            <button
-                class="btn sidebar-toggle me-2"
-                type="button"
-                id="sidebarToggle"
-                aria-controls="sidebarMenu"
-                aria-expanded="true"
-                aria-label="Tutup menu navigasi"
-                title="Buka/tutup menu navigasi">
-                <span aria-hidden="true">☰</span>
-            </button>
-
-            <a
-                class="navbar-brand d-flex align-items-center gap-2 fw-bold mb-0"
-                href="{{ \Illuminate\Support\Facades\Route::has('dashboard') ? route('dashboard') : route('anggota.index') }}">
-
-                <span class="brand-icon">K</span>
-
-                <span>
-                    KoperasiKu
-                    <small class="d-block fw-normal brand-subtitle">
-                        Sistem Informasi Koperasi
-                    </small>
-                </span>
-            </a>
-
-            <div class="d-flex align-items-center gap-2 gap-md-3 ms-auto">
-
-                @auth
-                    <div class="d-flex align-items-center gap-2 user-profile">
-                        <div class="user-avatar">
-                            {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
-                        </div>
-
-                        <div class="text-white user-details">
-                            <div class="fw-semibold user-name">
-                                {{ auth()->user()->name }}
-                            </div>
-
-                            <small class="user-role">
-                                {{ ucfirst(auth()->user()->role) }}
-                            </small>
-                        </div>
-                    </div>
-
-                    <form action="{{ route('logout') }}" method="POST" class="m-0">
-                        @csrf
-
-                        <button type="submit" class="btn btn-logout">
-                            <span aria-hidden="true">↪</span>
-                            <span class="logout-label">Logout</span>
-                        </button>
-                    </form>
-                @endauth
-
-            </div>
-        </div>
-    </nav>
-
-    <div class="app-shell">
-
-        {{-- SIDEBAR KIRI --}}
-        <aside class="sidebar" id="sidebarMenu">
-
-            <div class="sidebar-heading">MENU UTAMA</div>
-
-            {{-- DASHBOARD --}}
-            @if(\Illuminate\Support\Facades\Route::has('dashboard'))
-                <a
-                    href="{{ route('dashboard') }}"
-                    class="sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
-
-                    <span class="sidebar-icon">▦</span>
-                    <span>Dashboard</span>
-                </a>
-            @else
-                <a
-                    href="{{ url('/dashboard') }}"
-                    class="sidebar-link {{ request()->is('dashboard') ? 'active' : '' }}">
-
-                    <span class="sidebar-icon">▦</span>
-                    <span>Dashboard</span>
-                </a>
-            @endif
-
-            {{-- DATA ANGGOTA --}}
-            <a
-                href="{{ route('anggota.index') }}"
-                class="sidebar-link {{ request()->routeIs('anggota.*') ? 'active' : '' }}">
-
-                <span class="sidebar-icon">♙</span>
-                <span>Data Anggota</span>
-            </a>
-
-            {{-- SIMPANAN --}}
-            <a
-                href="{{ route('simpanan.index') }}"
-                class="sidebar-link {{ request()->routeIs('simpanan.*') ? 'active' : '' }}">
-
-                <span class="sidebar-icon">▤</span>
-                <span>Simpanan</span>
-            </a>
-
-            {{-- PINJAMAN --}}
-            @if(\Illuminate\Support\Facades\Route::has('pinjaman.index'))
-                <a
-                    href="{{ route('pinjaman.index') }}"
-                    class="sidebar-link {{ request()->routeIs('pinjaman.*') ? 'active' : '' }}">
-
-                    <span class="sidebar-icon">💰</span>
-                    <span>Pinjaman</span>
-                </a>
-            @else
-                <a
-                    href="{{ url('/pinjaman') }}"
-                    class="sidebar-link {{ request()->is('pinjaman*') ? 'active' : '' }}">
-
-                    <span class="sidebar-icon">💰</span>
-                    <span>Pinjaman</span>
-                </a>
-            @endif
-
-            {{-- ANGSURAN --}}
-            @if(\Illuminate\Support\Facades\Route::has('angsuran.index'))
-                <a
-                    href="{{ route('angsuran.index') }}"
-                    class="sidebar-link {{ request()->routeIs('angsuran.*') ? 'active' : '' }}">
-
-                    <span class="sidebar-icon">▣</span>
-                    <span>Angsuran</span>
-                </a>
-            @else
-                <a
-                    href="{{ url('/angsuran') }}"
-                    class="sidebar-link {{ request()->is('angsuran*') ? 'active' : '' }}">
-
-                    <span class="sidebar-icon">▣</span>
-                    <span>Angsuran</span>
-                </a>
-            @endif
-
-            {{-- MANAJEMEN USER --}}
-            @auth
-                @if(auth()->user()->role === 'admin')
-                    <a
-                        href="{{ route('users.index') }}"
-                        class="sidebar-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
-
-                        <span class="sidebar-icon">⚙</span>
-                        <span>Manajemen User</span>
-                    </a>
-                @endif
-            @endauth
-
-        </aside>
-
-        {{-- KONTEN HALAMAN --}}
-        <div class="main-area">
-
-            <main class="main-content">
-                <div class="container-fluid px-3 px-lg-4">
-
-                    @hasSection('page-title')
-                        <div class="page-heading mb-4">
-                            <h4 class="fw-bold mb-1">
-                                @yield('page-title')
-                            </h4>
-
-                            @hasSection('page-description')
-                                <p class="text-muted mb-0 mt-2">
-                                    @yield('page-description')
-                                </p>
-                            @endif
-                        </div>
-                    @endif
-
-                    {{-- NOTIFIKASI BERHASIL --}}
-                    @if(session('success'))
-                        <div
-                            class="alert alert-success alert-dismissible fade show shadow-sm"
-                            role="alert">
-
-                            <strong>Berhasil!</strong>
-                            {{ session('success') }}
-
-                            <button
-                                type="button"
-                                class="btn-close"
-                                data-bs-dismiss="alert"
-                                aria-label="Tutup">
-                            </button>
-                        </div>
-                    @endif
-
-                    {{-- NOTIFIKASI ERROR --}}
-                    @if(session('error'))
-                        <div
-                            class="alert alert-danger alert-dismissible fade show shadow-sm"
-                            role="alert">
-
-                            <strong>Perhatian!</strong>
-                            {{ session('error') }}
-
-                            <button
-                                type="button"
-                                class="btn-close"
-                                data-bs-dismiss="alert"
-                                aria-label="Tutup">
-                            </button>
-                        </div>
-                    @endif
-
-                    {{-- ISI HALAMAN --}}
-                    @yield('content')
-
-                </div>
-            </main>
-
-            {{-- FOOTER --}}
-            <footer class="footer-custom">
-                <div
-                    class="container-fluid px-3 px-lg-4 d-flex flex-column flex-md-row
-                           justify-content-between align-items-center gap-2 py-3">
-
-                    <div class="text-muted small">
-                        &copy; {{ date('Y') }}
-                        <strong class="text-primary">KoperasiKu</strong>.
-                        Sistem Informasi Koperasi.
-                    </div>
-
-                    <div class="text-muted small">
-                        Dikelola dengan aman dan efisien.
-                    </div>
-                </div>
-            </footer>
-
-        </div>
-    </div>
-
-    {{-- CSS --}}
     <style>
         :root {
-            --koperasi-blue: #17478d;
-            --koperasi-blue-dark: #123467;
-            --koperasi-accent: #2563eb;
-            --sidebar-width: 250px;
+            --navy: #142b4a;
+            --navy-light: #1e3a5f;
+            --blue: #2563eb;
+            --blue-hover: #1d4ed8;
+            --background: #f4f7fb;
+            --border: #e2e8f0;
+            --text: #334155;
         }
 
-        * {
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            color: var(--text);
+            background: var(--background);
+        }
+
+        .content-wrapper {
+            background: var(--background) !important;
+        }
+
+        /* Navbar atas */
+        .main-header {
+            background: #ffffff;
+            border-bottom: 1px solid var(--border);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        }
+
+        .main-header .nav-link {
+            color: #64748b;
+        }
+
+        .main-header .nav-link:hover {
+            color: var(--blue);
+        }
+
+        /* Sidebar */
+        .main-sidebar {
+            background: linear-gradient(180deg, var(--navy) 0%, var(--navy-light) 100%) !important;
+        }
+
+        .main-sidebar .brand-link {
+            display: flex !important;
+            align-items: center;
+            gap: 10px;
+            min-height: 66px;
+            padding: 12px 16px;
+            color: #ffffff !important;
+            font-size: 21px;
+            font-weight: 700;
+            letter-spacing: .4px;
+            white-space: nowrap;
+            overflow: hidden;
+            border-bottom: 1px solid rgba(255,255,255,.12) !important;
+        }
+
+        .main-sidebar .brand-link .brand-image {
+            float: none !important;
+            flex: 0 0 36px;
+            width: 36px;
+            height: 36px;
+            max-height: none;
+            margin: 0 !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255,255,255,.15);
+            border-radius: 10px;
+            color: #ffffff;
+            opacity: 1;
+            font-size: 17px;
+        }
+
+        .main-sidebar .brand-link .brand-text {
+            display: inline-block;
+            color: #ffffff;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .sidebar {
+            padding-top: 8px;
+        }
+
+        /* Panel pengguna/admin - transparan, bukan kotak putih */
+        .main-sidebar .sidebar .user-panel {
+            display: flex !important;
+            align-items: center !important;
+            width: auto !important;
+            min-height: 0 !important;
+            margin: 12px 10px 16px !important;
+            padding: 12px 8px 16px !important;
+            background: transparent !important;
+            background-color: transparent !important;
+            border: 0 !important;
+            border-bottom: 1px solid rgba(255,255,255,.15) !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            overflow: hidden !important;
             box-sizing: border-box;
         }
 
-        body.koperasi-body {
+        .main-sidebar .sidebar .user-panel .image {
+            flex: 0 0 42px;
+            width: 42px;
+            padding-left: 0 !important;
+        }
+
+        .main-sidebar .sidebar .user-panel .image > div {
+            width: 38px !important;
+            height: 38px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            background: rgba(255,255,255,.15) !important;
+            color: #ffffff !important;
+            border: none !important;
+            border-radius: 50% !important;
+            box-shadow: none !important;
+        }
+
+        .main-sidebar .sidebar .user-panel .info {
+            position: static !important;
+            flex: 1 1 auto;
+            min-width: 0;
+            height: auto !important;
+            margin: 0 !important;
+            padding: 0 0 0 8px !important;
+            background: transparent !important;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            color: #ffffff !important;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .main-sidebar .sidebar .user-panel .info a {
+            display: block !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: transparent !important;
+            color: #ffffff !important;
+            font-size: 14px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .main-sidebar .sidebar .user-panel .info small {
+            display: block !important;
+            margin-top: 4px !important;
+            padding: 0 !important;
+            background: transparent !important;
+            color: #cbd5e1 !important;
+            font-size: 12px;
+        }
+
+        /* Menu sidebar */
+        .nav-sidebar .nav-header {
+            padding: 16px 18px 8px;
+            color: #94a3b8;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.2px;
+        }
+
+        .nav-sidebar .nav-item > .nav-link {
+            margin: 4px 10px;
+            padding: 11px 13px;
+            color: #dbeafe !important;
+            border-radius: 9px;
+            transition: background .2s ease, color .2s ease;
+        }
+
+        .nav-sidebar .nav-item > .nav-link .nav-icon {
+            margin-right: 5px;
+            font-size: 15px;
+        }
+
+        .nav-sidebar .nav-item > .nav-link:hover {
+            background: rgba(255,255,255,.12) !important;
+            color: #ffffff !important;
+        }
+
+        .nav-sidebar .nav-item > .nav-link.active {
+            background: var(--blue) !important;
+            color: #ffffff !important;
+            box-shadow: 0 4px 12px rgba(0,0,0,.15);
+        }
+
+        .content-header {
+            padding: 22px 20px 12px;
+        }
+
+        .content-header h1 {
             margin: 0;
-            min-height: 100vh;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            color: #263449;
-            background: #f4f7fb;
+            color: var(--navy);
+            font-size: 25px;
+            font-weight: 700;
         }
 
-        /* NAVBAR */
-        .top-navbar {
-            position: sticky;
-            top: 0;
-            z-index: 1030;
-            min-height: 76px;
-            background: linear-gradient(135deg, #123b75, #2563eb);
+        .page-description {
+            margin: 5px 0 0;
+            color: #64748b;
+            font-size: 14px;
         }
 
-        .sidebar-toggle {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 40px;
-            height: 40px;
-            flex: 0 0 40px;
-            color: #fff;
-            border: 1px solid rgba(255,255,255,.4);
-            border-radius: 8px;
-            font-size: 22px;
-            line-height: 1;
+        .breadcrumb {
+            padding: 8px 0 0;
+            margin-bottom: 0;
+            background: transparent;
+            font-size: 13px;
         }
 
-        .sidebar-toggle:hover,
-        .sidebar-toggle:focus {
-            color: #fff;
-            background: rgba(255,255,255,.15);
-            border-color: rgba(255,255,255,.75);
+        .breadcrumb-item a {
+            color: var(--blue);
+            text-decoration: none;
         }
 
-        .brand-icon {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 43px;
-            height: 43px;
-            flex-shrink: 0;
-            border-radius: 12px;
-            color: #fff;
-            background: rgba(255,255,255,.17);
-            border: 1px solid rgba(255,255,255,.2);
-            font-size: 23px;
-            font-weight: 800;
+        .content {
+            padding: 12px 20px 24px;
         }
 
-        .brand-subtitle {
-            font-size: 10px;
-            opacity: .82;
-            letter-spacing: .4px;
+        /* Kartu */
+        .card {
+            margin-bottom: 22px;
+            border: 1px solid rgba(226,232,240,.8);
+            border-radius: 14px;
+            box-shadow: 0 4px 18px rgba(15,23,42,.05);
+            overflow: hidden;
         }
 
-        /* PROFIL USER */
-        .user-profile {
-            padding-left: 18px;
-            border-left: 1px solid rgba(255,255,255,.25);
+        .card-header {
+            padding: 16px 20px;
+            background: #ffffff;
+            border-bottom: 1px solid var(--border);
         }
 
-        .user-avatar {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 40px;
-            height: 40px;
-            flex-shrink: 0;
-            border-radius: 50%;
-            color: #1d4ed8;
-            background: #fff;
+        .card-title {
+            margin: 0;
+            color: var(--navy);
             font-size: 17px;
             font-weight: 700;
         }
 
-        .user-name {
-            max-width: 170px;
-            overflow-wrap: anywhere;
-            font-size: 13px;
+        .card-body {
+            padding: 20px;
         }
 
-        .user-role {
-            font-size: 11px;
-            opacity: .82;
+        .card-footer {
+            background: #ffffff;
+            border-top: 1px solid var(--border);
         }
 
-        /* TOMBOL LOGOUT */
-        .btn-logout {
-            padding: 8px 14px;
-            border: 1px solid rgba(255,255,255,.65);
+        /* Kartu statistik */
+        .small-box {
+            margin-bottom: 22px;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 5px 16px rgba(15,23,42,.07);
+            transition: transform .2s ease, box-shadow .2s ease;
+        }
+
+        .small-box:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 9px 22px rgba(15,23,42,.12);
+        }
+
+        .small-box .inner {
+            padding: 22px;
+        }
+
+        .small-box h3 {
+            font-size: 30px;
+            font-weight: 700;
+        }
+
+        .small-box p {
+            font-size: 15px;
+        }
+
+        .small-box .icon > i {
+            top: 20px;
+            right: 15px;
+            font-size: 60px;
+            transition: transform .2s ease;
+        }
+
+        .small-box:hover .icon > i {
+            transform: scale(1.08);
+        }
+
+        .small-box.bg-info {
+            background: linear-gradient(135deg,#0284c7,#38bdf8) !important;
+        }
+
+        .small-box.bg-success {
+            background: linear-gradient(135deg,#059669,#34d399) !important;
+        }
+
+        .small-box.bg-primary {
+            background: linear-gradient(135deg,#4338ca,#818cf8) !important;
+        }
+
+        .small-box.bg-warning {
+            background: linear-gradient(135deg,#d97706,#fbbf24) !important;
+            color: #ffffff !important;
+        }
+
+        .small-box.bg-warning .icon {
+            color: rgba(255,255,255,.25);
+        }
+
+        .small-box-footer {
+            background: rgba(0,0,0,.09) !important;
+        }
+
+        /* Tombol */
+        .btn {
+            padding: 7px 14px;
             border-radius: 8px;
-            color: #fff;
-            font-size: 13px;
             font-weight: 600;
+            transition: all .2s ease;
+        }
+
+        .btn-primary {
+            background: var(--blue);
+            border-color: var(--blue);
+        }
+
+        .btn-primary:hover {
+            background: var(--blue-hover);
+            border-color: var(--blue-hover);
+        }
+
+        /* Form */
+        .form-control,
+        .custom-select {
+            min-height: 38px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            box-shadow: none;
+        }
+
+        .form-control:focus,
+        .custom-select:focus {
+            border-color: #60a5fa;
+            box-shadow: 0 0 0 3px rgba(37,99,235,.12);
+        }
+
+        label {
+            color: var(--navy);
+            font-weight: 600;
+        }
+
+        /* Tabel */
+        .table-responsive {
+            border-radius: 8px;
+        }
+
+        .table {
+            margin-bottom: 0;
+            background: #ffffff;
+        }
+
+        .table thead th {
+            color: var(--navy);
+            background: #eff6ff;
+            border: 1px solid #d1d5db;
+            border-bottom: 2px solid #dbeafe;
+            font-weight: 700;
             white-space: nowrap;
         }
 
-        .btn-logout:hover {
-            color: #1d4ed8;
-            background: #fff;
-            border-color: #fff;
+        .table td,
+        .table th {
+            padding: 12px 14px;
+            vertical-align: middle;
+            border: 1px solid #d1d5db;
         }
 
-        /* LAYOUT */
-        .app-shell {
-            display: flex;
-            align-items: stretch;
-            min-height: calc(100vh - 76px);
+        .table tbody tr:hover {
+            background: #f8fbff;
         }
 
-        .sidebar {
-            width: var(--sidebar-width);
-            flex: 0 0 var(--sidebar-width);
-            padding: 24px 14px;
-            color: #fff;
-            background: linear-gradient(
-                180deg,
-                var(--koperasi-blue),
-                var(--koperasi-blue-dark)
-            );
+        .badge {
+            padding: 6px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
         }
 
-        /* SIDEBAR COLLAPSE */
-        .app-shell.sidebar-collapsed .sidebar {
-            width: 0;
-            flex-basis: 0;
-            padding-left: 0;
-            padding-right: 0;
-            overflow: hidden;
-            border: 0;
+        /* Alert dan pagination */
+        .alert {
+            border: none;
+            border-radius: 10px;
+            box-shadow: 0 3px 10px rgba(15,23,42,.04);
         }
 
-        .sidebar,
-        .main-area {
-            transition: width .22s ease, flex-basis .22s ease;
+        .pagination .page-link {
+            color: var(--blue);
+            border-color: var(--border);
         }
 
-        .sidebar-heading {
-            margin: 0 12px 14px;
-            color: rgba(255,255,255,.65);
-            font-size: 11px;
-            font-weight: 700;
-            letter-spacing: 1px;
+        .pagination .page-item.active .page-link {
+            color: #ffffff;
+            background: var(--blue);
+            border-color: var(--blue);
         }
 
-        /* MENU SIDEBAR */
-        .sidebar-link {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 7px;
-            padding: 12px 13px;
-            border-radius: 9px;
-            color: rgba(255,255,255,.86);
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: 500;
-            transition: background .2s ease, color .2s ease;
+        /* Dropdown */
+        .dropdown-menu {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            box-shadow: 0 8px 24px rgba(15,23,42,.1);
         }
 
-        .sidebar-link:hover,
-        .sidebar-link.active {
-            color: #fff;
-            background: rgba(255,255,255,.17);
+        .dropdown-item {
+            padding: 9px 16px;
         }
 
-        .sidebar-link.active {
-            box-shadow: inset 3px 0 0 #fff;
+        .dropdown-item:hover {
+            color: var(--blue);
+            background: var(--background);
         }
 
-        .sidebar-icon {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 22px;
-            flex-shrink: 0;
-            font-size: 18px;
-            line-height: 1;
+        /* Footer */
+        .main-footer {
+            padding: 15px 20px;
+            color: #64748b;
+            background: #ffffff;
+            border-top: 1px solid var(--border);
+            font-size: 13px;
         }
 
-        /* KONTEN UTAMA */
-        .main-area {
-            display: flex;
-            flex: 1 1 auto;
-            flex-direction: column;
-            min-width: 0;
+        /* RESPONSIVE SIDEBAR:
+           saat ditutup, logo dan panel admin ikut mengecil */
+        .main-sidebar,
+        .main-sidebar .brand-link,
+        .main-sidebar .brand-image,
+        .main-sidebar .brand-text,
+        .main-sidebar .user-panel,
+        .main-sidebar .user-panel .info {
+            transition: all .3s ease;
         }
 
-        .main-content {
-            flex: 1 0 auto;
-            padding: 32px 0;
-        }
-
-        .page-heading {
-            padding-left: 15px;
-            border-left: 4px solid #2563eb;
-        }
-
-        /* FOOTER */
-        .footer-custom {
-            margin-top: auto;
-            border-top: 1px solid #e5eaf1;
-            background: #fff;
-        }
-
-        /* TABLET DAN HP */
-        @media (max-width: 767.98px) {
-            .top-navbar {
-                min-height: 68px;
+        @media (min-width: 992px) {
+            .sidebar-mini.sidebar-collapse .main-sidebar .brand-link {
+                justify-content: center;
+                gap: 0;
+                padding-left: 0 !important;
+                padding-right: 0 !important;
             }
 
-            .brand-icon {
-                width: 38px;
-                height: 38px;
-            }
-
-            .brand-subtitle {
-                font-size: 9px;
-            }
-
-            .user-profile {
-                padding-left: 10px;
-            }
-
-            .user-avatar {
-                width: 34px;
-                height: 34px;
-            }
-
-            .user-name {
-                max-width: 90px;
-                font-size: 12px;
-            }
-
-            .user-role {
-                font-size: 10px;
-            }
-
-            .btn-logout {
-                padding: 7px 9px;
-                font-size: 12px;
-            }
-
-            .app-shell {
-                min-height: calc(100vh - 68px);
-            }
-
-            .sidebar {
-                width: 190px;
-                flex-basis: 190px;
-                padding: 20px 9px;
-            }
-
-            .sidebar-link {
-                gap: 8px;
-                padding: 11px 9px;
-                font-size: 13px;
-            }
-
-            .main-content {
-                padding: 24px 0;
-            }
-        }
-
-        /* HP KECIL */
-        @media (max-width: 480px) {
-            .brand-subtitle {
+            .sidebar-mini.sidebar-collapse .main-sidebar .brand-text {
                 display: none !important;
             }
 
-            .brand-icon {
-                width: 34px;
-                height: 34px;
-                font-size: 19px;
+            .sidebar-mini.sidebar-collapse .main-sidebar .brand-image {
+                flex: 0 0 36px;
+                margin: 0 !important;
             }
 
-            .navbar-brand {
-                gap: 7px !important;
-                font-size: 15px;
-            }
-
-            .user-profile {
-                gap: 6px !important;
-            }
-
-            .user-avatar {
-                width: 30px;
-                height: 30px;
-            }
-
-            .user-name {
-                max-width: 70px;
-                font-size: 11px;
-            }
-
-            .logout-label {
-                display: none;
-            }
-
-            .sidebar {
-                width: 62px;
-                flex-basis: 62px;
-                padding: 16px 6px;
-            }
-
-            .sidebar-heading {
-                display: none;
-            }
-
-            .sidebar-link {
+            .sidebar-mini.sidebar-collapse .main-sidebar .user-panel {
                 justify-content: center;
-                padding: 13px 5px;
+                margin-left: 4px !important;
+                margin-right: 4px !important;
+                padding: 12px 0 !important;
+                border-bottom-color: transparent !important;
             }
 
-            .sidebar-link span:last-child {
-                display: none;
+            .sidebar-mini.sidebar-collapse .main-sidebar .user-panel .image {
+                flex: 0 0 38px;
+                width: 38px;
+                padding: 0 !important;
             }
 
-            .sidebar-icon {
-                font-size: 20px;
+            .sidebar-mini.sidebar-collapse .main-sidebar .user-panel .info {
+                display: none !important;
+            }
+        }
+
+        @media (max-width: 991.98px) {
+            .main-sidebar {
+                z-index: 1050;
             }
 
-            .sidebar-link.active {
-                box-shadow: inset 0 -3px 0 #fff;
+            .sidebar-mini.sidebar-collapse .main-sidebar .brand-link {
+                justify-content: center;
+                padding-left: 0 !important;
+                padding-right: 0 !important;
+            }
+
+            .sidebar-mini.sidebar-collapse .main-sidebar .brand-text,
+            .sidebar-mini.sidebar-collapse .main-sidebar .user-panel .info {
+                display: none !important;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .content-header {
+                padding: 18px 14px 8px;
+            }
+
+            .content-header h1 {
+                font-size: 22px;
+            }
+
+            .content {
+                padding: 10px 14px 20px;
+            }
+
+            .card-body {
+                padding: 14px;
+            }
+
+            .card-header {
+                padding: 14px;
+            }
+
+            .small-box .inner {
+                padding: 18px;
+            }
+
+            .small-box h3 {
+                font-size: 25px;
             }
         }
     </style>
 
-    {{-- JAVASCRIPT SIDEBAR --}}
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const toggle = document.getElementById('sidebarToggle');
-            const shell = document.querySelector('.app-shell');
-            const sidebar = document.getElementById('sidebarMenu');
+    @stack('styles')
+</head>
 
-            if (!toggle || !shell || !sidebar) return;
+<body class="hold-transition sidebar-mini layout-fixed">
+<div class="wrapper">
 
-            toggle.addEventListener('click', function () {
-                const isCollapsed =
-                    shell.classList.toggle('sidebar-collapsed');
+    <!-- Navbar atas -->
+    <nav class="main-header navbar navbar-expand navbar-white navbar-light">
+        <ul class="navbar-nav">
+            <li class="nav-item">
+                <a class="nav-link"
+                   data-widget="pushmenu"
+                   href="#"
+                   role="button"
+                   aria-label="Buka atau tutup sidebar">
+                    <i class="fas fa-bars"></i>
+                </a>
+            </li>
+        </ul>
 
-                toggle.setAttribute(
-                    'aria-expanded',
-                    String(!isCollapsed)
-                );
+        <ul class="navbar-nav ml-auto">
+            @auth
+                <li class="nav-item dropdown">
+                    <a class="nav-link" data-toggle="dropdown" href="#">
+                        <i class="fas fa-user-circle mr-1"></i>
+                        {{ Auth::user()->name }}
+                        <i class="fas fa-chevron-down ml-1" style="font-size:10px;"></i>
+                    </a>
 
-                toggle.setAttribute(
-                    'aria-label',
-                    isCollapsed
-                        ? 'Buka menu navigasi'
-                        : 'Tutup menu navigasi'
-                );
+                    <div class="dropdown-menu dropdown-menu-right">
+                        <span class="dropdown-item-text text-muted">
+                            <i class="fas fa-user-shield mr-2"></i>
+                            {{ Auth::user()->role ?? 'Pengguna' }}
+                        </span>
 
-                toggle.setAttribute(
-                    'title',
-                    isCollapsed
-                        ? 'Buka menu navigasi'
-                        : 'Tutup menu navigasi'
-                );
-            });
-        });
-    </script>
+                        <div class="dropdown-divider"></div>
+
+                        @if (Route::has('profile.edit'))
+                            <a href="{{ route('profile.edit') }}" class="dropdown-item">
+                                <i class="fas fa-user-edit mr-2"></i>
+                                Profil Saya
+                            </a>
+                        @endif
+
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit" class="dropdown-item text-danger">
+                                <i class="fas fa-sign-out-alt mr-2"></i>
+                                Logout
+                            </button>
+                        </form>
+                    </div>
+                </li>
+            @endauth
+        </ul>
+    </nav>
+
+    <!-- Sidebar -->
+    <aside class="main-sidebar elevation-4">
+        <a href="{{ route('dashboard') }}" class="brand-link">
+            <span class="brand-image">
+                <i class="fas fa-landmark"></i>
+            </span>
+            <span class="brand-text">KoperasiKu</span>
+        </a>
+
+        <div class="sidebar">
+            <!-- Panel pengguna/admin -->
+            @auth
+                <div class="user-panel mt-3 pb-3 mb-3">
+                    <div class="image">
+                        <div>
+                            <i class="fas fa-user"></i>
+                        </div>
+                    </div>
+
+                    <div class="info">
+                        <a href="{{ Route::has('profile.edit') ? route('profile.edit') : route('dashboard') }}">
+                            {{ Auth::user()->name }}
+                        </a>
+                        <small>{{ Auth::user()->role ?? 'Pengguna' }}</small>
+                    </div>
+                </div>
+            @endauth
+
+            <!-- Menu navigasi -->
+            <nav class="mt-2">
+                <ul class="nav nav-pills nav-sidebar flex-column"
+                    data-widget="treeview"
+                    role="menu"
+                    data-accordion="false">
+
+                    <li class="nav-header">MENU UTAMA</li>
+
+                    <li class="nav-item">
+                        <a href="{{ route('dashboard') }}"
+                           class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
+                            <i class="nav-icon fas fa-chart-pie"></i>
+                            <p>Dashboard</p>
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a href="{{ route('anggotas.index') }}"
+                           class="nav-link {{ request()->routeIs('anggotas.*', 'anggota.*') ? 'active' : '' }}">
+                            <i class="nav-icon fas fa-users"></i>
+                            <p>Data Anggota</p>
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a href="{{ route('simpanans.index') }}"
+                           class="nav-link {{ request()->routeIs('simpanans.*', 'simpanan.*') ? 'active' : '' }}">
+                            <i class="nav-icon fas fa-wallet"></i>
+                            <p>Data Simpanan</p>
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a href="{{ route('pinjaman.index') }}"
+                           class="nav-link {{ request()->routeIs('pinjaman.*') ? 'active' : '' }}">
+                            <i class="nav-icon fas fa-hand-holding-usd"></i>
+                            <p>Data Pinjaman</p>
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a href="{{ route('angsuran.index') }}"
+                           class="nav-link {{ request()->routeIs('angsuran.*') ? 'active' : '' }}">
+                            <i class="nav-icon fas fa-money-bill-wave"></i>
+                            <p>Data Angsuran</p>
+                        </a>
+                    </li>
+
+                    @auth
+                        @if (Auth::user()->role === 'admin')
+                            <li class="nav-header">PENGELOLAAN</li>
+
+                            <li class="nav-item">
+                                <a href="{{ route('users.index') }}"
+                                   class="nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
+                                    <i class="nav-icon fas fa-user-cog"></i>
+                                    <p>Manajemen User</p>
+                                </a>
+                            </li>
+                        @endif
+                    @endauth
+
+                </ul>
+            </nav>
+        </div>
+    </aside>
+
+    <!-- Konten utama -->
+    <div class="content-wrapper">
+        <section class="content-header">
+            <div class="container-fluid">
+                <div class="row align-items-center">
+                    <div class="col-sm-8">
+                        <h1>@yield('page-title', 'Dashboard')</h1>
+
+                        @hasSection('page-description')
+                            <p class="page-description">@yield('page-description')</p>
+                        @endif
+                    </div>
+
+                    <div class="col-sm-4">
+                        <ol class="breadcrumb float-sm-right">
+                            <li class="breadcrumb-item">
+                                <a href="{{ route('dashboard') }}">
+                                    <i class="fas fa-home mr-1"></i>
+                                    Beranda
+                                </a>
+                            </li>
+
+                            @if (!request()->routeIs('dashboard'))
+                                <li class="breadcrumb-item active">
+                                    @if (trim($__env->yieldContent('breadcrumb')) !== '')
+                                        @yield('breadcrumb')
+                                    @else
+                                        @yield('page-title', 'Halaman')
+                                    @endif
+                                </li>
+                            @endif
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="content">
+            <div class="container-fluid">
+
+                @if (session('success'))
+                    <div class="alert alert-success alert-dismissible fade show" role="alert">
+                        <i class="fas fa-check-circle mr-2"></i>
+                        {{ session('success') }}
+                        <button type="button" class="close" data-dismiss="alert" aria-label="Tutup">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                @endif
+
+                @if (session('error'))
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                        <i class="fas fa-exclamation-circle mr-2"></i>
+                        {{ session('error') }}
+                        <button type="button" class="close" data-dismiss="alert" aria-label="Tutup">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                @endif
+
+                @if ($errors->any())
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                        <strong>
+                            <i class="fas fa-exclamation-triangle mr-2"></i>
+                            Periksa kembali data yang kamu masukkan.
+                        </strong>
+
+                        <ul class="mb-0 mt-2">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+
+                        <button type="button" class="close" data-dismiss="alert" aria-label="Tutup">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                @endif
+
+                @yield('content')
+            </div>
+        </section>
+    </div>
+
+    <!-- Footer -->
+    <footer class="main-footer">
+        <div class="d-flex flex-wrap justify-content-between align-items-center">
+            <div>
+                <strong>
+                    <span style="color:#2563eb;">M RIVAN</span>.
+                </strong>
+                (2430407023).
+            </div>
+
+            <div class="mt-1 mt-sm-0">
+                <i class="fas fa-shield-alt mr-1"></i>
+                Sistem Informasi Koperasi
+                <span class="ml-2 badge badge-primary">v1.0</span>
+            </div>
+        </div>
+    </footer>
+</div>
+
+<!-- JavaScript: urutan penting untuk AdminLTE 3 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/js/adminlte.min.js"></script>
+
+@stack('scripts')
 
 </body>
 </html>

@@ -1,99 +1,266 @@
-
 @extends('layouts.app')
 
 @section('title', 'Detail Angsuran')
-@section('page-title', 'Detail Angsuran')
-@section('page-description', 'Informasi lengkap pembayaran angsuran pinjaman.')
 
 @section('content')
-<div class="container-fluid px-0">
 
-    <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">Informasi Angsuran</h5>
-            <span class="badge
-                {{ $angsuran->status === 'dibayar' ? 'bg-success' :
-                    ($angsuran->status === 'terlambat' ? 'bg-danger' : 'bg-warning text-dark') }}">
-                {{ ucwords(str_replace('_', ' ', $angsuran->status)) }}
-            </span>
+<div class="container-fluid">
+
+    {{-- Pesan berhasil --}}
+    @if(session('success'))
+        <div class="alert alert-success">
+            {{ session('success') }}
+        </div>
+    @endif
+
+    {{-- Pesan kesalahan --}}
+    @if($errors->any())
+        <div class="alert alert-danger">
+            @foreach($errors->all() as $error)
+                <div>{{ $error }}</div>
+            @endforeach
+        </div>
+    @endif
+
+    <div class="card card-outline card-primary">
+
+        <div class="card-header">
+            <h3 class="card-title">Detail Angsuran Pinjaman</h3>
         </div>
 
         <div class="card-body">
-            <div class="row g-4">
-                <div class="col-md-6">
-                    <label class="text-muted small">ID Angsuran</label>
-                    <div class="fw-semibold">{{ $angsuran->id }}</div>
-                </div>
 
-                <div class="col-md-6">
-                    <label class="text-muted small">Nomor Pinjaman</label>
-                    <div class="fw-semibold">Pinjaman #{{ $angsuran->pinjaman_id }}</div>
-                </div>
+            <h5>Informasi Anggota</h5>
 
-                <div class="col-md-6">
-                    <label class="text-muted small">Nama Anggota</label>
-                    <div class="fw-semibold">
-                        {{ $angsuran->pinjaman?->anggota?->nama ?? 'Anggota tidak tersedia' }}
+            <table class="table table-bordered">
+                <tr>
+                    <th width="30%">Nama Anggota</th>
+                    <td>{{ $angsuran->pinjaman->anggota->nama }}</td>
+                </tr>
+
+                <tr>
+                    <th>Nomor Pinjaman</th>
+                    <td>{{ $angsuran->pinjaman->id }}</td>
+                </tr>
+
+                <tr>
+                    <th>Angsuran Ke</th>
+                    <td>{{ $angsuran->angsuran_ke }}</td>
+                </tr>
+
+                <tr>
+                    <th>Jatuh Tempo</th>
+                    <td>{{ $angsuran->jatuh_tempo->format('d-m-Y') }}</td>
+                </tr>
+            </table>
+
+            <h5 class="mt-4">Informasi Tagihan</h5>
+
+            <table class="table table-bordered">
+                <tr>
+                    <th>Pokok</th>
+                    <td>
+                        Rp {{ number_format($angsuran->pokok, 2, ',', '.') }}
+                    </td>
+                </tr>
+
+                <tr>
+                    <th>Bunga</th>
+                    <td>
+                        Rp {{ number_format($angsuran->bunga, 2, ',', '.') }}
+                    </td>
+                </tr>
+
+                <tr>
+                    <th>Total Tagihan</th>
+                    <td>
+                        <strong>
+                            Rp {{ number_format($angsuran->total_tagihan, 2, ',', '.') }}
+                        </strong>
+                    </td>
+                </tr>
+
+                <tr>
+                    <th>Total Dibayar</th>
+                    <td>
+                        Rp {{ number_format($angsuran->total_dibayar, 2, ',', '.') }}
+                    </td>
+                </tr>
+
+                <tr>
+                    <th>Sisa Tagihan</th>
+                    <td class="text-danger">
+                        <strong>
+                            Rp {{ number_format($angsuran->sisa_tagihan, 2, ',', '.') }}
+                        </strong>
+                    </td>
+                </tr>
+            </table>
+
+            {{-- Form Pembayaran --}}
+            @if($angsuran->status !== 'lunas'
+                && $angsuran->pinjaman->status === 'dicairkan')
+
+                <div class="card card-success card-outline mt-4">
+
+                    <div class="card-header">
+                        <h3 class="card-title">
+                            Form Pembayaran Angsuran
+                        </h3>
                     </div>
+
+                    <form action="{{ route('angsuran.pay', $angsuran->id) }}"
+                        method="POST">
+
+                        @csrf
+
+                        <div class="card-body">
+
+                            <div class="form-group">
+                                <label>Jumlah Pembayaran (Rp)</label>
+
+                                <input type="number"
+                                    name="jumlah_bayar"
+                                    class="form-control"
+                                    min="0.01"
+                                    max="{{ $angsuran->sisa_tagihan }}"
+                                    step="0.01"
+                                    value="{{ old('jumlah_bayar', $angsuran->sisa_tagihan) }}"
+                                    required>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Tanggal Pembayaran</label>
+
+                                <input type="date"
+                                    name="tanggal_bayar"
+                                    class="form-control"
+                                    value="{{ old('tanggal_bayar', today()->format('Y-m-d')) }}"
+                                    max="{{ today()->format('Y-m-d') }}"
+                                    required>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Keterangan</label>
+
+                                <textarea name="keterangan"
+                                    class="form-control"
+                                    rows="2">{{ old('keterangan') }}</textarea>
+                            </div>
+
+                        </div>
+
+                        <div class="card-footer">
+                            <button type="submit"
+                                class="btn btn-success"
+                                onclick="return confirm('Simpan pembayaran ini?')">
+
+                                <i class="fas fa-money-bill-wave"></i>
+                                Simpan Pembayaran
+
+                            </button>
+                        </div>
+
+                    </form>
+
                 </div>
 
-                <div class="col-md-6">
-                    <label class="text-muted small">Angsuran Ke</label>
-                    <div class="fw-semibold">{{ $angsuran->angsuran_ke }}</div>
+            @endif
+
+            {{-- Riwayat Pembayaran --}}
+            <div class="card card-outline card-info mt-4">
+
+                <div class="card-header">
+                    <h3 class="card-title">
+                        Riwayat Pembayaran
+                    </h3>
                 </div>
 
-                <div class="col-md-6">
-                    <label class="text-muted small">Tanggal Jatuh Tempo</label>
-                    <div class="fw-semibold">
-                        {{ $angsuran->jatuh_tempo?->format('d-m-Y') }}
+                <div class="card-body">
+
+                    <div class="table-responsive">
+
+                        <table class="table table-bordered">
+
+                            <thead>
+                                <tr>
+                                    <th>No</th>
+                                    <th>Kode Pembayaran</th>
+                                    <th>Tanggal</th>
+                                    <th>Jumlah</th>
+                                    <th>Petugas</th>
+                                    <th>Keterangan</th>
+                                    <th>Aksi</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                @forelse($angsuran->pembayarans as $index => $pembayaran)
+
+                                    <tr>
+                                        <td>{{ $index + 1 }}</td>
+
+                                        <td>
+                                            {{ $pembayaran->kode_pembayaran }}
+                                        </td>
+
+                                        <td>
+                                            {{ $pembayaran->tanggal_bayar->format('d-m-Y') }}
+                                        </td>
+
+                                        <td>
+                                            Rp {{ number_format($pembayaran->jumlah_bayar, 2, ',', '.') }}
+                                        </td>
+
+                                        <td>
+                                            {{ $pembayaran->petugas->name ?? '-' }}
+                                        </td>
+
+                                        <td>
+                                            {{ $pembayaran->keterangan ?? '-' }}
+                                        </td>
+                                        <td>
+                                            <a href="{{ route('laporan.kwitansi', $pembayaran->id) }}"
+                                            class="btn btn-danger btn-sm"
+                                            target="_blank">
+                                                <i class="fas fa-file-pdf"></i> Kwitansi
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    
+
+                                @empty
+
+                                    <tr>
+                                        <td colspan="7" class="text-center">
+                                            Belum ada riwayat pembayaran.
+                                        </td>
+                                    </tr>
+
+                                @endforelse
+
+                            </tbody>
+
+                        </table>
+
                     </div>
+
                 </div>
 
-                <div class="col-md-6">
-                    <label class="text-muted small">Tanggal Bayar</label>
-                    <div class="fw-semibold">
-                        {{ $angsuran->tanggal_bayar?->format('d-m-Y') ?? '-' }}
-                    </div>
-                </div>
-
-                <div class="col-md-6">
-                    <label class="text-muted small">Jumlah Tagihan</label>
-                    <div class="fw-semibold">
-                        Rp {{ number_format((float) $angsuran->jumlah_tagihan, 0, ',', '.') }}
-                    </div>
-                </div>
-
-                <div class="col-md-6">
-                    <label class="text-muted small">Jumlah Bayar</label>
-                    <div class="fw-semibold">
-                        Rp {{ number_format((float) $angsuran->jumlah_bayar, 0, ',', '.') }}
-                    </div>
-                </div>
-
-                <div class="col-md-6">
-                    <label class="text-muted small">Sisa Tagihan</label>
-                    <div class="fw-semibold">
-                        Rp {{ number_format(
-                            max(0, (float) $angsuran->jumlah_tagihan - (float) $angsuran->jumlah_bayar),
-                            0, ',', '.'
-                        ) }}
-                    </div>
-                </div>
             </div>
 
-            <hr>
+            <a href="{{ route('angsuran.index') }}"
+                class="btn btn-secondary">
 
-            <div class="d-flex gap-2">
-                <a href="{{ route('angsuran.edit', $angsuran->id) }}"
-                   class="btn btn-warning">
-                    <i class="bi bi-pencil"></i> Edit
-                </a>
+                <i class="fas fa-arrow-left"></i>
+                Kembali
 
-                <a href="{{ route('angsuran.index') }}" class="btn btn-secondary">
-                    Kembali
-                </a>
-            </div>
+            </a>
+
         </div>
     </div>
+
 </div>
+
 @endsection

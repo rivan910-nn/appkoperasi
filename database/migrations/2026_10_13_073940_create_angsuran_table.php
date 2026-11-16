@@ -1,4 +1,3 @@
-
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -19,15 +18,18 @@ return new class extends Migration
             $table->unsignedSmallInteger('angsuran_ke');
             $table->date('jatuh_tempo');
 
-            $table->decimal('jumlah_tagihan', 15, 2);
-            $table->decimal('jumlah_bayar', 15, 2)->default(0);
+            $table->decimal('pokok', 15, 2);
+            $table->decimal('bunga', 15, 2);
+            $table->decimal('total_tagihan', 15, 2);
 
-            $table->date('tanggal_bayar')->nullable();
-            $table->string('status')->default('belum_bayar');
+            $table->decimal('total_dibayar', 15, 2)->default(0);
+
+            $table->string('status', 20)->default('belum_bayar');
+
+            $table->timestamp('paid_at')->nullable();
 
             $table->timestamps();
 
-            // Nomor angsuran tidak boleh ganda dalam satu pinjaman
             $table->unique(['pinjaman_id', 'angsuran_ke']);
         });
     }

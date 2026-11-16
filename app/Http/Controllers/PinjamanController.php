@@ -2,157 +2,117 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Anggota;
 use App\Models\Pinjaman;
+use App\Models\Anggota;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use App\Services\AngsuranService;
 
 class PinjamanController extends Controller
 {
-    private array $statusPilihan = [
-        'diajukan',
-        'disetujui',
-        'ditolak',
-    ];
-
+    // Menampilkan seluruh data pinjaman
     public function index(Request $request)
     {
-        $query = Pinjaman::with('anggota');
+        $query = Pinjaman::with(['anggota', 'pengurus'])->latest();
 
-        if ($request->filled('cari')) {
-            $cari = $request->cari;
+        // Pencarian berdasarkan nama anggota
+        if ($request->filled('search')) {
+            $search = $request->search;
 
-            $query->whereHas('anggota', function ($q) use ($cari) {
-                $q->where('nama', 'like', "%{$cari}%")
-                    ->orWhere('no_anggota', 'like', "%{$cari}%");
+            $query->whereHas('anggota', function ($q) use ($search) {
+                $q->where('nama', 'like', "%{$search}%");
             });
         }
 
+        // Filter berdasarkan status
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
 
-        $pinjaman = $query
-            ->latest()
-            ->paginate(10)
-            ->withQueryString();
+        $pinjamans = $query->paginate(10)->withQueryString();
 
-        return view('pinjaman.index', compact('pinjaman'));
+        // Menghitung jumlah data
+        $totalPengajuan = Pinjaman::count();
+        $menunggu = Pinjaman::where('status', 'diajukan')->count();
+        $disetujui = Pinjaman::where('status', 'disetujui')->count();
+        $dicairkan = Pinjaman::where('status', 'dicairkan')->count();
+
+        return view('pinjaman.index', compact(
+            'pinjamans',
+            'totalPengajuan',
+            'menunggu',
+            'disetujui',
+            'dicairkan'
+        ));
     }
 
+    // Menampilkan form tambah
     public function create()
     {
-        $anggota = Anggota::orderBy('nama')->get();
+        $anggotas = Anggota::orderBy('nama')->get();
 
-        return view('pinjaman.create', compact('anggota'));
+        return view('pinjaman.create', compact('anggotas'));
     }
 
+    // Menyimpan pengajuan pinjaman
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'anggota_id' => ['required', 'exists:anggota,id'],
-            'jumlah_pengajuan' => ['required', 'numeric', 'gt:0'],
-            'jumlah_disetujui' => ['nullable', 'numeric', 'gt:0'],
-            'bunga_persen' => ['required', 'numeric', 'min:0', 'max:100'],
-            'tenor_bulan' => ['required', 'integer', 'min:1', 'max:65535'],
-            'status' => [
-                'required',
-                Rule::in($this->statusPilihan),
-            ],
+            'anggota_id' => 'required|exists:anggota,id',
+            'jumlah_pengajuan' => 'required|numeric|min:1',
+            'bunga_persen' => 'required|numeric|min:0|max:100',
+            'tenor_bulan' => 'required|integer|min:1|max:120',
+            'tujuan' => 'required|string|max:2000',
         ]);
 
-        if (
-            $validated['status'] === 'disetujui'
-            && empty($validated['jumlah_disetujui'])
-        ) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'jumlah_disetujui' =>
-                        'Jumlah yang disetujui wajib diisi jika status disetujui.',
-                ]);
-        }
-
-        if (
-            isset($validated['jumlah_disetujui'])
-            && (float) $validated['jumlah_disetujui'] > (float) $validated['jumlah_pengajuan']
-        ) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'jumlah_disetujui' =>
-                        'Jumlah yang disetujui tidak boleh melebihi jumlah pengajuan.',
-                ]);
-        }
-
-        $validated['approved_by'] = $validated['status'] === 'disetujui'
-            ? auth()->id()
-            : null;
+        $validated['status'] = 'diajukan';
 
         Pinjaman::create($validated);
 
         return redirect()
             ->route('pinjaman.index')
-            ->with('success', 'Data pinjaman berhasil ditambahkan.');
+            ->with('success', 'Pengajuan pinjaman berhasil disimpan.');
     }
 
+    // Menampilkan detail pinjaman
     public function show(Pinjaman $pinjaman)
     {
-        $pinjaman->load(['anggota', 'penyetuju']);
+        $pinjaman->load(['anggota', 'pengurus']);
 
         return view('pinjaman.show', compact('pinjaman'));
     }
 
+    // Menampilkan form edit
     public function edit(Pinjaman $pinjaman)
     {
-        $anggota = Anggota::orderBy('nama')->get();
+        abort_unless(
+            $pinjaman->status === 'diajukan',
+            403,
+            'Hanya pengajuan yang belum diproses yang dapat diubah.'
+        );
 
-        return view('pinjaman.edit', compact('pinjaman', 'anggota'));
+        $anggotas = Anggota::orderBy('nama')->get();
+
+        return view('pinjaman.edit', compact('pinjaman', 'anggotas'));
     }
 
+    // Memperbarui data pinjaman
     public function update(Request $request, Pinjaman $pinjaman)
     {
+        abort_unless(
+            $pinjaman->status === 'diajukan',
+            403,
+            'Pengajuan yang sudah diproses tidak dapat diubah.'
+        );
+
         $validated = $request->validate([
-            'anggota_id' => ['required', 'exists:anggota,id'],
-            'jumlah_pengajuan' => ['required', 'numeric', 'gt:0'],
-            'jumlah_disetujui' => ['nullable', 'numeric', 'gt:0'],
-            'bunga_persen' => ['required', 'numeric', 'min:0', 'max:100'],
-            'tenor_bulan' => ['required', 'integer', 'min:1', 'max:65535'],
-            'status' => [
-                'required',
-                Rule::in($this->statusPilihan),
-            ],
+            'anggota_id' => 'required|exists:anggota,id',
+            'jumlah_pengajuan' => 'required|numeric|min:1',
+            'bunga_persen' => 'required|numeric|min:0|max:100',
+            'tenor_bulan' => 'required|integer|min:1|max:120',
+            'tujuan' => 'required|string|max:2000',
         ]);
-
-        if (
-            $validated['status'] === 'disetujui'
-            && empty($validated['jumlah_disetujui'])
-        ) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'jumlah_disetujui' =>
-                        'Jumlah yang disetujui wajib diisi jika status disetujui.',
-                ]);
-        }
-
-        if (
-            isset($validated['jumlah_disetujui'])
-            && (float) $validated['jumlah_disetujui'] > (float) $validated['jumlah_pengajuan']
-        ) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'jumlah_disetujui' =>
-                        'Jumlah yang disetujui tidak boleh melebihi jumlah pengajuan.',
-                ]);
-        }
-
-        $validated['approved_by'] = $validated['status'] === 'disetujui'
-            ? ($pinjaman->status === 'disetujui'
-                ? $pinjaman->approved_by
-                : auth()->id())
-            : null;
 
         $pinjaman->update($validated);
 
@@ -161,19 +121,154 @@ class PinjamanController extends Controller
             ->with('success', 'Data pinjaman berhasil diperbarui.');
     }
 
+    // Menghapus pengajuan pinjaman
     public function destroy(Pinjaman $pinjaman)
     {
-        if ($pinjaman->angsuran()->exists()) {
-            return redirect()
-                ->route('pinjaman.index')
-                ->with('error', 'Pinjaman tidak dapat dihapus karena sudah memiliki data angsuran.');
-        }
+        abort_unless(
+            $pinjaman->status === 'diajukan',
+            403,
+            'Pinjaman yang sudah diproses tidak dapat dihapus.'
+        );
 
         $pinjaman->delete();
 
-        return redirect()
-            ->route('pinjaman.index')
-            ->with('success', 'Data pinjaman berhasil dihapus.');
+        return back()->with('success', 'Pengajuan pinjaman berhasil dihapus.');
     }
+
+    // Menyetujui pengajuan pinjaman
+    public function approve(Request $request, Pinjaman $pinjaman)
+    {
+        $validated = $request->validate([
+            'jumlah_disetujui' => 'required|numeric|min:1',
+            'catatan_persetujuan' => 'nullable|string|max:2000',
+        ]);
+
+        DB::transaction(function () use ($pinjaman, $validated) {
+            $data = Pinjaman::whereKey($pinjaman->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($data->status !== 'diajukan') {
+                throw ValidationException::withMessages([
+                    'status' => 'Pengajuan ini sudah diproses.',
+                ]);
+            }
+
+            if ($validated['jumlah_disetujui'] > $data->jumlah_pengajuan) {
+                throw ValidationException::withMessages([
+                    'jumlah_disetujui' =>
+                        'Jumlah disetujui tidak boleh melebihi pengajuan.',
+                ]);
+            }
+
+            $data->update([
+                'jumlah_disetujui' => $validated['jumlah_disetujui'],
+                'status' => 'disetujui',
+                'approved_by' => auth()->id(),
+                'approved_at' => now(),
+                'catatan_persetujuan' =>
+                    $validated['catatan_persetujuan'] ?? null,
+            ]);
+        });
+
+        return back()->with('success', 'Pinjaman berhasil disetujui.');
+    }
+
+    // Menolak pengajuan pinjaman
+    public function reject(Request $request, Pinjaman $pinjaman)
+    {
+        $validated = $request->validate([
+            'catatan_persetujuan' => 'required|string|max:2000',
+        ]);
+
+        DB::transaction(function () use ($pinjaman, $validated) {
+            $data = Pinjaman::whereKey($pinjaman->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($data->status !== 'diajukan') {
+                throw ValidationException::withMessages([
+                    'status' => 'Pengajuan ini sudah diproses.',
+                ]);
+            }
+
+            $data->update([
+                'status' => 'ditolak',
+                'approved_by' => auth()->id(),
+                'approved_at' => now(),
+                'catatan_persetujuan' => $validated['catatan_persetujuan'],
+            ]);
+        });
+
+        return back()->with('success', 'Pengajuan pinjaman ditolak.');
+    }
+
+    // Mencairkan pinjaman
+    public function disburse(
+        Pinjaman $pinjaman,
+        AngsuranService $angsuranService
+    ) {
+        DB::transaction(function () use (
+            $pinjaman,
+            $angsuranService
+        ) {
+
+            $data = Pinjaman::whereKey($pinjaman->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($data->status !== 'disetujui') {
+                throw ValidationException::withMessages([
+                    'status' => 'Hanya pinjaman disetujui yang dapat dicairkan.',
+                ]);
+            }
+
+        // Membuat jadwal angsuran
+        $angsuranService->generate($data);
+
+        // Mengubah status pinjaman
+        $data->update([
+            'status' => 'dicairkan',
+            'disbursed_at' => now(),
+        ]);
+    });
+
+    return back()->with(
+        'success',
+        'Pinjaman berhasil dicairkan dan jadwal angsuran dibuat.'
+    );
 }
 
+    // Menandai pinjaman sudah lunas
+    public function markPaid(Pinjaman $pinjaman)
+    {
+        if ($pinjaman->status !== 'dicairkan') {
+            throw ValidationException::withMessages([
+                'status' => 'Hanya pinjaman yang dicairkan dapat dilunasi.',
+            ]);
+        }
+
+        $pinjaman->update([
+            'status' => 'lunas',
+            'lunas_at' => now(),
+        ]);
+
+        return back()->with('success', 'Pinjaman berhasil dilunasi.');
+    }
+
+    // Membatalkan pengajuan pinjaman
+    public function cancel(Pinjaman $pinjaman)
+    {
+        if (!in_array($pinjaman->status, ['diajukan', 'disetujui'])) {
+            throw ValidationException::withMessages([
+                'status' => 'Pinjaman ini tidak dapat dibatalkan.',
+            ]);
+        }
+
+        $pinjaman->update([
+            'status' => 'dibatalkan',
+        ]);
+
+        return back()->with('success', 'Pinjaman berhasil dibatalkan.');
+    }
+}

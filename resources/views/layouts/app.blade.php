@@ -668,17 +668,39 @@
 
                     <li class="nav-item">
                         <a href="{{ route('pinjaman.index') }}"
-                           class="nav-link {{ request()->routeIs('pinjaman.*') ? 'active' : '' }}">
-                            <i class="nav-icon fas fa-hand-holding-usd"></i>
-                            <p>Data Pinjaman</p>
+                        class="nav-link {{ request()->routeIs('pinjaman.*') ? 'active' : '' }}">
+
+                          <i class="nav-icon fas fa-hand-holding-usd"></i>
+
+                            <p>Manajemen Pinjaman</p>
                         </a>
                     </li>
 
                     <li class="nav-item">
                         <a href="{{ route('angsuran.index') }}"
-                           class="nav-link {{ request()->routeIs('angsuran.*') ? 'active' : '' }}">
-                            <i class="nav-icon fas fa-money-bill-wave"></i>
-                            <p>Data Angsuran</p>
+                            class="nav-link {{ request()->routeIs('angsuran.*') ? 'active' : '' }}">
+
+                            <i class="nav-icon fas fa-money-check-alt"></i>
+
+                            <p>
+                                Manajemen Angsuran
+                            </p>
+
+                        </a>
+                    </li>
+
+                    <li class="nav-header">KEUANGAN</li>
+
+                    <li class="nav-item">
+                        <a href="{{ route('laporan.pinjaman') }}"
+                        class="nav-link {{ request()->routeIs('laporan.*') ? 'active' : '' }}">
+
+                            <i class="nav-icon fas fa-chart-bar"></i>
+
+                            <p>
+                                Laporan Pinjaman
+                            </p>
+
                         </a>
                     </li>
 

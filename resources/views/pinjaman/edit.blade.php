@@ -1,20 +1,23 @@
-
 @extends('layouts.app')
 
-@section('title', 'Edit Pinjaman')
 @section('page-title', 'Edit Pinjaman')
-@section('page-description', 'Perbarui data pengajuan dan persetujuan pinjaman.')
+@section('page-description', 'Perbarui data pengajuan pinjaman.')
 
 @section('content')
-<div class="container-fluid px-0">
-    <div class="card border-0 shadow-sm">
-        <div class="card-body">
-            <form action="{{ route('pinjaman.update', $pinjaman->id) }}" method="POST">
-                @csrf
-                @method('PUT')
-                @include('pinjaman._form')
-            </form>
-        </div>
+
+<div class="card card-warning">
+    <div class="card-header">
+        <h3 class="card-title">Form Edit Pinjaman</h3>
     </div>
+
+    <form action="{{ route('pinjaman.update', $pinjaman->id) }}" method="POST">
+        @csrf
+        @method('PUT')
+
+        <div class="card-body">
+            @include('pinjaman._form')
+        </div>
+    </form>
 </div>
+
 @endsection

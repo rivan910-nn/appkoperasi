@@ -28,19 +28,20 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt(
-            $this->only('email', 'password'),
-            $this->boolean('remember')
-        )) {
-            RateLimiter::hit($this->throttleKey(), 60);
+        $credentials = $this->only('email', 'password');
+        $credentials['is_active'] = true;
+
+        if (! Auth::attempt($credentials, $this->boolean('remember'))) {
+            RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'email' => 'Email atau password salah.',
+                'email' => trans('auth.failed'),
             ]);
         }
 
         RateLimiter::clear($this->throttleKey());
     }
+
 
     protected function ensureIsNotRateLimited(): void
     {

@@ -2,43 +2,159 @@
 
 namespace App\Http\Controllers;
 
+
 use App\Models\Pinjaman;
 use App\Models\Angsuran;
 use App\Models\PembayaranAngsuran;
+use App\Models\Simpanan;
+
+use App\Exports\LaporanPinjamanExport;
+use App\Exports\LaporanSimpananExport;
+use App\Exports\LaporanAngsuranExport;
+
 use Illuminate\Http\Request;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Maatwebsite\Excel\Facades\Excel;
 
 class LaporanController extends Controller
 {
-    // Menampilkan laporan pinjaman.
-    public function index(Request $request)
+    // =====================================================
+    // VALIDASI PERIODE
+    // =====================================================
+
+    private function validasiPeriode(Request $request): void
     {
         $request->validate([
-            'tanggal_mulai' => 'nullable|date',
-            'tanggal_akhir' => 'nullable|date|after_or_equal:tanggal_mulai',
+            'tanggal_mulai' => ['nullable', 'date'],
+            'tanggal_akhir' => [
+                'nullable',
+                'date',
+                'after_or_equal:tanggal_mulai'
+            ],
+            'status' => ['nullable', 'string', 'max:30'],
+            'jenis' => ['nullable', 'string', 'max:30'],
         ]);
+    }
 
-        $query = Pinjaman::with(['anggota', 'angsuran'])
-            ->whereIn('status', ['dicairkan', 'lunas']);
 
-        if ($request->filled('tanggal_mulai')) {
-            $query->whereDate('disbursed_at', '>=', $request->tanggal_mulai);
-        }
+    // =====================================================
+    // QUERY LAPORAN PINJAMAN
+    // =====================================================
 
-        if ($request->filled('tanggal_akhir')) {
-            $query->whereDate('disbursed_at', '<=', $request->tanggal_akhir);
-        }
+    private function queryPinjaman(Request $request)
+    {
+        $this->validasiPeriode($request);
 
-        // Ambil ID pinjaman untuk perhitungan rekap.
+        return Pinjaman::with(['anggota', 'angsuran'])
+            ->whereIn('status', ['dicairkan', 'lunas'])
+
+            ->when($request->filled('tanggal_mulai'), function ($query) use ($request) {
+                $query->whereDate(
+                    'disbursed_at',
+                    '>=',
+                    $request->tanggal_mulai
+                );
+            })
+
+            ->when($request->filled('tanggal_akhir'), function ($query) use ($request) {
+                $query->whereDate(
+                    'disbursed_at',
+                    '<=',
+                    $request->tanggal_akhir
+                );
+            })
+
+            ->latest('disbursed_at');
+    }
+
+
+    // =====================================================
+    // QUERY LAPORAN SIMPANAN
+    // =====================================================
+
+    private function querySimpanan(Request $request, bool $filterStatus = true)
+    {
+        $this->validasiPeriode($request);
+
+        return Simpanan::with('anggota')
+
+            ->when($request->filled('tanggal_mulai'), function ($query) use ($request) {
+                $query->whereDate(
+                    'tanggal_transaksi',
+                    '>=',
+                    $request->tanggal_mulai
+                );
+            })
+
+            ->when($request->filled('tanggal_akhir'), function ($query) use ($request) {
+                $query->whereDate(
+                    'tanggal_transaksi',
+                    '<=',
+                    $request->tanggal_akhir
+                );
+            })
+
+            ->when($filterStatus && $request->filled('status'), function ($query) use ($request) {
+                $query->where('status', $request->status);
+            })
+
+            ->when($request->filled('jenis'), function ($query) use ($request) {
+                $query->where('jenis', $request->jenis);
+            })
+
+            ->latest('tanggal_transaksi');
+    }
+
+
+    // =====================================================
+    // QUERY LAPORAN ANGSURAN
+    // =====================================================
+
+    private function queryAngsuran(Request $request)
+    {
+        $this->validasiPeriode($request);
+
+        return Angsuran::with('pinjaman.anggota')
+
+            ->when($request->filled('tanggal_mulai'), function ($query) use ($request) {
+                $query->whereDate(
+                    'jatuh_tempo',
+                    '>=',
+                    $request->tanggal_mulai
+                );
+            })
+
+            ->when($request->filled('tanggal_akhir'), function ($query) use ($request) {
+                $query->whereDate(
+                    'jatuh_tempo',
+                    '<=',
+                    $request->tanggal_akhir
+                );
+            })
+
+            ->when($request->filled('status'), function ($query) use ($request) {
+                $query->where('status', $request->status);
+            })
+
+            ->latest('jatuh_tempo');
+    }
+
+
+    // =====================================================
+    // LAPORAN PINJAMAN
+    // =====================================================
+
+    // Mempertahankan method index() lama.
+    public function index(Request $request)
+    {
+        $query = $this->queryPinjaman($request);
+
         $pinjamanIds = (clone $query)->pluck('id');
 
-        // Ambil daftar pinjaman dengan pagination.
         $pinjamans = (clone $query)
-            ->latest('disbursed_at')
             ->paginate(15)
             ->withQueryString();
 
-        // Menghitung rekap laporan.
         $rekap = [
             'total_pinjaman' => Pinjaman::whereIn('id', $pinjamanIds)
                 ->sum('jumlah_disetujui'),
@@ -57,10 +173,10 @@ class LaporanController extends Controller
             'sisa_piutang' => Angsuran::whereIn('pinjaman_id', $pinjamanIds)
                 ->selectRaw(
                     'COALESCE(SUM(total_tagihan - total_dibayar), 0) as total'
-                )->value('total'),
+                )
+                ->value('total'),
         ];
 
-        // Mengambil angsuran yang sudah melewati jatuh tempo.
         $tunggakan = Angsuran::with('pinjaman.anggota')
             ->whereIn('pinjaman_id', $pinjamanIds)
             ->whereDate('jatuh_tempo', '<', today())
@@ -75,7 +191,92 @@ class LaporanController extends Controller
         ));
     }
 
-    // Mencetak kartu angsuran PDF.
+
+    // Method laporan pinjaman baru.
+    public function pinjaman(Request $request)
+    {
+        $query = $this->queryPinjaman($request);
+
+        $data = (clone $query)
+            ->paginate(15)
+            ->withQueryString();
+
+        $rekap = (clone $query)
+            ->reorder()
+            ->selectRaw('
+                COUNT(*) as jumlah_transaksi,
+                COALESCE(SUM(jumlah_pengajuan), 0) as total_pengajuan,
+                COALESCE(SUM(jumlah_disetujui), 0) as total_disetujui
+            ')
+            ->first();
+
+        return view('laporan.pinjaman', compact(
+            'data',
+            'rekap'
+        ));
+    }
+
+
+    // =====================================================
+    // LAPORAN SIMPANAN
+    // =====================================================
+
+    public function simpanan(Request $request)
+    {
+        $query = $this->querySimpanan($request);
+
+        $data = (clone $query)
+            ->paginate(15)
+            ->withQueryString();
+
+        $rekap = $this->querySimpanan($request, false)
+            ->where('status', 'terverifikasi')
+            ->reorder()
+            ->selectRaw('
+                COUNT(*) as jumlah_transaksi,
+                COALESCE(SUM(nominal), 0) as total_simpanan
+            ')
+            ->first();
+
+        return view('laporan.simpanan', compact(
+            'data',
+            'rekap'
+        ));
+    }
+
+
+    // =====================================================
+    // LAPORAN ANGSURAN
+    // =====================================================
+
+    public function angsuran(Request $request)
+    {
+        $query = $this->queryAngsuran($request);
+
+        $data = (clone $query)
+            ->paginate(15)
+            ->withQueryString();
+
+        $rekap = (clone $query)
+            ->reorder()
+            ->selectRaw('
+                COUNT(*) as jumlah_transaksi,
+                COALESCE(SUM(total_tagihan), 0) as total_tagihan,
+                COALESCE(SUM(total_dibayar), 0) as total_bayar
+            ')
+            ->first();
+
+        return view('laporan.angsuran', compact(
+            'data',
+            'rekap'
+        ));
+    }
+
+
+    // =====================================================
+    // KARTU ANGSURAN PDF
+    // =====================================================
+
     public function kartuAngsuran(Pinjaman $pinjaman)
     {
         $pinjaman->load([
@@ -99,7 +300,11 @@ class LaporanController extends Controller
         );
     }
 
-    // Mencetak kwitansi pembayaran.
+
+    // =====================================================
+    // KWITANSI PEMBAYARAN PDF
+    // =====================================================
+
     public function kwitansi(PembayaranAngsuran $pembayaran)
     {
         $pembayaran->load([
@@ -117,26 +322,18 @@ class LaporanController extends Controller
         );
     }
 
-    // Mencetak laporan pinjaman PDF.
+
+    // =====================================================
+    // CETAK LAPORAN PINJAMAN PDF (LAMA)
+    // =====================================================
+
     public function cetakLaporan(Request $request)
     {
-        $request->validate([
-            'tanggal_mulai' => 'nullable|date',
-            'tanggal_akhir' => 'nullable|date|after_or_equal:tanggal_mulai',
-        ]);
+        $query = $this->queryPinjaman($request);
 
-        $query = Pinjaman::with(['anggota', 'angsuran'])
-            ->whereIn('status', ['dicairkan', 'lunas']);
-
-        if ($request->filled('tanggal_mulai')) {
-            $query->whereDate('disbursed_at', '>=', $request->tanggal_mulai);
-        }
-
-        if ($request->filled('tanggal_akhir')) {
-            $query->whereDate('disbursed_at', '<=', $request->tanggal_akhir);
-        }
-
-        $pinjamans = $query->orderBy('disbursed_at')->get();
+        $pinjamans = $query
+            ->orderBy('disbursed_at')
+            ->get();
 
         $rekap = [
             'total_pinjaman' => $pinjamans->sum('jumlah_disetujui'),
@@ -172,5 +369,85 @@ class LaporanController extends Controller
         )->setPaper('a4', 'landscape');
 
         return $pdf->stream('laporan-pinjaman.pdf');
+    }
+
+
+    // =====================================================
+    // PDF LAPORAN BARU
+    // =====================================================
+
+    public function pinjamanPdf(Request $request)
+    {
+        $data = $this->queryPinjaman($request)->get();
+
+        return Pdf::loadView(
+            'laporan.pdf.pinjaman',
+            compact('data')
+        )
+            ->setPaper('a4', 'landscape')
+            ->download('laporan-pinjaman.pdf');
+    }
+
+
+    public function simpananPdf(Request $request)
+    {
+        $data = $this->querySimpanan($request)->get();
+
+        return Pdf::loadView(
+            'laporan.pdf.simpanan',
+            compact('data')
+        )
+            ->setPaper('a4', 'landscape')
+            ->download('laporan-simpanan.pdf');
+    }
+
+
+    public function angsuranPdf(Request $request)
+    {
+        $data = $this->queryAngsuran($request)->get();
+
+        return Pdf::loadView(
+            'laporan.pdf.angsuran',
+            compact('data')
+        )
+            ->setPaper('a4', 'landscape')
+            ->download('laporan-angsuran.pdf');
+    }
+
+
+    // =====================================================
+    // EXPORT EXCEL
+    // =====================================================
+
+    public function pinjamanExcel(Request $request)
+    {
+        return Excel::download(
+            new LaporanPinjamanExport(
+                $this->queryPinjaman($request)->get()
+            ),
+            'laporan-pinjaman.xlsx'
+        );
+    }
+
+
+    public function simpananExcel(Request $request)
+    {
+        return Excel::download(
+            new LaporanSimpananExport(
+                $this->querySimpanan($request)->get()
+            ),
+            'laporan-simpanan.xlsx'
+        );
+    }
+
+
+    public function angsuranExcel(Request $request)
+    {
+        return Excel::download(
+            new LaporanAngsuranExport(
+                $this->queryAngsuran($request)->get()
+            ),
+            'laporan-angsuran.xlsx'
+        );
     }
 }

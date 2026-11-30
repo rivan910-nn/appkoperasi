@@ -45,14 +45,28 @@ class User extends Authenticatable
         ];
     }
 
+    public function simpananDibuat(): HasMany
+    {
+        return $this->hasMany(Simpanan::class, 'created_by');
+    }
+        public function hasAnyRole(array $roles): bool
+    {
+        return in_array($this->role, $roles, true);
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
     }
 
-    public function simpananDibuat(): HasMany
+    public function isPengurus(): bool
     {
-        return $this->hasMany(Simpanan::class, 'created_by');
+        return $this->role === 'pengurus';
+    }
+
+    public function isUser(): bool
+    {
+        return $this->role === 'user';
     }
 
 }

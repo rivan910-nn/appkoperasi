@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\Pinjaman;
 
 class Angsuran extends Model
 {
@@ -34,7 +35,7 @@ class Angsuran extends Model
     // Relasi ke Pinjaman
     public function pinjaman(): BelongsTo
     {
-        return $this->belongsTo(Pinjaman::class);
+        return $this->belongsTo(Pinjaman::class, 'pinjaman_id');
     }
 
     // Relasi ke PembayaranAngsuran

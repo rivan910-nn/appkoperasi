@@ -6,6 +6,8 @@ use App\Models\Anggota;
 use App\Models\Simpanan;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use App\Services\FonnteService;
+use Illuminate\Support\Facades\Log;
 
 class SimpananController extends Controller
 {
@@ -94,39 +96,75 @@ public function index()
     }
 
     public function update(Request $request, Simpanan $simpanan)
-    {
-        $validated = $request->validate([
-            'anggota_id' => [
-                'required',
-                'exists:anggota,id',
-            ],
-            'jenis' => [
-                'required',
-                Rule::in(['pokok', 'wajib', 'sukarela']),
-            ],
-            'nominal' => [
-                'required',
-                'numeric',
-                'min:0.01',
-                'max:9999999999999.99',
-            ],
-            'tanggal_transaksi' => [
-                'required',
-                'date',
-            ],
-            'status' => [
-                'required',
-                Rule::in(['menunggu', 'disetujui', 'ditolak']),
-            ],
-        ]);
+{
+    $validated = $request->validate([
+        'anggota_id' => [
+            'required',
+            'exists:anggota,id',
+        ],
+        'jenis' => [
+            'required',
+            Rule::in(['pokok', 'wajib', 'sukarela']),
+        ],
+        'nominal' => [
+            'required',
+            'numeric',
+            'min:0.01',
+            'max:9999999999999.99',
+        ],
+        'tanggal_transaksi' => [
+            'required',
+            'date',
+        ],
+        'status' => [
+            'required',
+            Rule::in(['menunggu', 'disetujui', 'ditolak']),
+        ],
+    ]);
 
-        // created_by tetap menggunakan pembuat awal.
-        $simpanan->update($validated);
+    // Periksa apakah status berubah menjadi disetujui
+    $statusSebelumnya = $simpanan->status;
 
-        return redirect()
-            ->route('simpanan.index')
-            ->with('success', 'Data simpanan berhasil diperbarui.');
+    $simpanan->update($validated);
+
+    if (
+        $statusSebelumnya !== 'disetujui' &&
+        $simpanan->status === 'disetujui'
+    ) {
+        $simpanan->loadMissing('anggota');
+
+        $nama = $simpanan->anggota->nama ?? 'Anggota';
+        $nomor = $simpanan->anggota->no_hp ?? null;
+
+        if ($nomor) {
+            $pesan = "Halo {$nama},
+
+Informasi dari KoperasiKu.
+
+Simpanan Anda telah DISETUJUI.
+
+Jenis Simpanan: {$simpanan->jenis}
+Nominal: Rp " . number_format($simpanan->nominal, 0, ',', '.') . "
+
+Terima kasih telah menggunakan layanan KoperasiKu.";
+
+            try {
+                app(FonnteService::class)->kirimPesan(
+                    $nomor,
+                    $pesan
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error(
+                    'Gagal mengirim notifikasi Fonnte: ' . $e->getMessage()
+                );
+            }
+        }
     }
+
+    return redirect()
+        ->route('simpanan.index')
+        ->with('success', 'Data simpanan berhasil diperbarui.');
+}
 
     public function destroy(Simpanan $simpanan)
     {
@@ -136,4 +174,6 @@ public function index()
             ->route('simpanan.index')
             ->with('success', 'Data simpanan berhasil dihapus.');
     }
+
+    
 }

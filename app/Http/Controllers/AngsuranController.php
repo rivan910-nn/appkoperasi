@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use App\Services\KoperasiWhatsAppService;
 
 class AngsuranController extends Controller
 {
@@ -66,17 +67,29 @@ class AngsuranController extends Controller
     }
 
     // Menyimpan pembayaran angsuran
-    public function pay(Request $request, Angsuran $angsuran)
-    {
+        
+    public function pay(
+        Request $request,
+        Angsuran $angsuran,
+        KoperasiWhatsAppService $whatsapp
+    ) {
         $validated = $request->validate([
             'jumlah_bayar' => 'required|numeric|min:0.01',
             'tanggal_bayar' => 'required|date|before_or_equal:today',
             'keterangan' => 'nullable|string|max:1000',
         ]);
 
-        DB::transaction(function () use ($angsuran, $validated) {
+        // Data yang akan digunakan untuk notifikasi setelah transaksi selesai.
+        $angsuranLunas = false;
+        $pinjamanLunas = false;
 
-            // Mengunci data angsuran agar tidak terjadi pembayaran bersamaan
+        DB::transaction(function () use (
+            $angsuran,
+            $validated,
+            &$angsuranLunas,
+            &$pinjamanLunas
+        ) {
+            // Mengunci data angsuran agar tidak terjadi pembayaran bersamaan.
             $data = Angsuran::whereKey($angsuran->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -97,7 +110,7 @@ class AngsuranController extends Controller
                 ]);
             }
 
-            // Mengubah nominal ke satuan sen untuk perhitungan
+            // Mengubah nominal ke satuan sen untuk perhitungan.
             $tagihan = (int) round(
                 (float) $data->total_tagihan * 100
             );
@@ -112,7 +125,7 @@ class AngsuranController extends Controller
 
             $sisa = $tagihan - $sudahDibayar;
 
-            // Memeriksa jumlah pembayaran
+            // Memeriksa jumlah pembayaran.
             if ($pembayaran <= 0 || $pembayaran > $sisa) {
                 throw ValidationException::withMessages([
                     'jumlah_bayar' =>
@@ -120,32 +133,32 @@ class AngsuranController extends Controller
                 ]);
             }
 
-            // Menghitung total bunga angsuran
+            // Menghitung total bunga angsuran.
             $bungaTagihan = (int) round(
                 (float) $data->bunga * 100
             );
 
-            // Menghitung bunga yang sudah dibayar sebelumnya
+            // Menghitung bunga yang sudah dibayar sebelumnya.
             $bungaSudahDibayar = (int) round(
                 (float) $data->pembayarans()->sum('bunga_dibayar') * 100
             );
 
-            // Menghitung sisa bunga yang belum dibayar
+            // Menghitung sisa bunga yang belum dibayar.
             $sisaBunga = max(
                 0,
                 $bungaTagihan - $bungaSudahDibayar
             );
 
-            // Pembayaran diprioritaskan untuk bunga terlebih dahulu
+            // Pembayaran diprioritaskan untuk bunga terlebih dahulu.
             $pembayaranBunga = min(
                 $pembayaran,
                 $sisaBunga
             );
 
-            // Sisa pembayaran digunakan untuk membayar pokok
+            // Sisa pembayaran digunakan untuk membayar pokok.
             $pembayaranPokok = $pembayaran - $pembayaranBunga;
 
-            // Menyimpan riwayat pembayaran
+            // Menyimpan riwayat pembayaran.
             PembayaranAngsuran::create([
                 'angsuran_id' => $data->id,
                 'kode_pembayaran' => 'BYR-' . strtoupper(
@@ -159,19 +172,21 @@ class AngsuranController extends Controller
                 'keterangan' => $validated['keterangan'] ?? null,
             ]);
 
-            // Menghitung total pembayaran terbaru
+            // Menghitung total pembayaran terbaru.
             $totalBaru = $sudahDibayar + $pembayaran;
 
             $lunas = $totalBaru >= $tagihan;
 
-            // Memperbarui status angsuran
+            // Memperbarui status angsuran.
             $data->update([
                 'total_dibayar' => $totalBaru / 100,
                 'status' => $lunas ? 'lunas' : 'sebagian',
                 'paid_at' => $lunas ? now() : null,
             ]);
 
-            // Memeriksa apakah seluruh angsuran sudah lunas
+            $angsuranLunas = $lunas;
+
+            // Memeriksa apakah seluruh angsuran sudah lunas.
             $sisaAngsuran = Angsuran::where(
                 'pinjaman_id',
                 $pinjaman->id
@@ -179,17 +194,35 @@ class AngsuranController extends Controller
                 ->where('status', '!=', 'lunas')
                 ->exists();
 
-            // Jika semua angsuran lunas, status pinjaman ikut berubah
+            // Jika semua angsuran lunas, status pinjaman ikut berubah.
             if (!$sisaAngsuran) {
                 $pinjaman->update([
                     'status' => 'lunas',
                     'lunas_at' => now(),
                 ]);
+
+                $pinjamanLunas = true;
             }
         });
 
-        return redirect()
-            ->route('angsuran.show', $angsuran->id)
-            ->with('success', 'Pembayaran angsuran berhasil disimpan.');
-    }
+        // Transaksi database sudah berhasil di-commit.
+        // Ambil ulang data terbaru untuk notifikasi.
+        $angsuran->refresh();
+
+        // Kirim notifikasi pembayaran angsuran.
+        $whatsapp->notifikasiAngsuran($angsuran);
+
+        // Jika seluruh angsuran sudah lunas, kirim notifikasi pinjaman lunas.
+        if ($pinjamanLunas) {
+            $pinjaman = Pinjaman::find($angsuran->pinjaman_id);
+
+            if ($pinjaman) {
+                $whatsapp->notifikasiPinjaman($pinjaman);
+            }
+        }
+
+    return redirect()
+        ->route('angsuran.show', $angsuran->id)
+        ->with('success', 'Pembayaran angsuran berhasil disimpan.');
+}
 }

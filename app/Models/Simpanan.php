@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Models\Anggota;
 
 class Simpanan extends Model
 {
@@ -25,7 +26,7 @@ class Simpanan extends Model
 
     public function anggota(): BelongsTo
     {
-        return $this->belongsTo(Anggota::class);
+        return $this->belongsTo(Anggota::class, 'anggota_id');
     }
 
     public function pembuat(): BelongsTo

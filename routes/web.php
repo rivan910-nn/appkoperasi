@@ -16,7 +16,7 @@ use App\Http\Controllers\LaporanController;
 
 // Halaman utama
 Route::get('/', function () {
-    return redirect()->route('anggota.index');
+    return redirect()->route('dashboard');
 })->middleware('auth');
 
 // Dashboard
@@ -77,12 +77,6 @@ Route::middleware(['auth'])->group(function () {
         [PinjamanController::class, 'disburse'])
         ->name('pinjaman.disburse');
 
-    // Pelunasan pinjaman
-    // Route::post('/pinjaman/{pinjaman}/paid',
-    //     [PinjamanController::class, 'markPaid'])
-    //     ->name('pinjaman.paid');
-
-    // Pembatalan pinjaman
     Route::post('/pinjaman/{pinjaman}/cancel',
         [PinjamanController::class, 'cancel'])
         ->name('pinjaman.cancel');
@@ -123,8 +117,41 @@ Route::middleware(['auth'])->group(function () {
         LaporanController::class,
         'kwitansi'
     ])->name('laporan.kwitansi');
+});
 
+Route::middleware(['auth'])->group(function () {
 
+    // Admin dan Pengurus.
+    Route::middleware(['role:admin,pengurus'])->group(function () {
+
+        Route::resource('anggota', AnggotaController::class);
+        Route::resource('simpanan', SimpananController::class);
+        Route::resource('pinjaman', PinjamanController::class);
+        Route::resource('angsuran', AngsuranController::class);
+
+        // Laporan.
+        Route::prefix('laporan')
+            ->name('laporan.')
+            ->controller(LaporanController::class)
+            ->group(function () {
+                Route::get('/pinjaman', 'pinjaman')->name('pinjaman');
+                Route::get('/simpanan', 'simpanan')->name('simpanan');
+                Route::get('/angsuran', 'angsuran')->name('angsuran');
+
+                Route::get('/pinjaman/pdf', 'pinjamanPdf')->name('pinjaman.pdf');
+                Route::get('/simpanan/pdf', 'simpananPdf')->name('simpanan.pdf');
+                Route::get('/angsuran/pdf', 'angsuranPdf')->name('angsuran.pdf');
+
+                Route::get('/pinjaman/excel', 'pinjamanExcel')->name('pinjaman.excel');
+                Route::get('/simpanan/excel', 'simpananExcel')->name('simpanan.excel');
+                Route::get('/angsuran/excel', 'angsuranExcel')->name('angsuran.excel');
+            });
     });
+
+    // Admin saja.
+    Route::middleware(['role:admin'])->group(function () {
+        Route::resource('users', UserController::class);
+    });
+});
 // Authentication routes
 require __DIR__ . '/auth.php';

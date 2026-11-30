@@ -8,15 +8,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use App\Services\AngsuranService;
+use App\Services\KoperasiWhatsAppService;
 
 class PinjamanController extends Controller
 {
-    // Menampilkan seluruh data pinjaman
     public function index(Request $request)
     {
         $query = Pinjaman::with(['anggota', 'pengurus'])->latest();
 
-        // Pencarian berdasarkan nama anggota
         if ($request->filled('search')) {
             $search = $request->search;
 
@@ -25,14 +24,12 @@ class PinjamanController extends Controller
             });
         }
 
-        // Filter berdasarkan status
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
 
         $pinjamans = $query->paginate(10)->withQueryString();
 
-        // Menghitung jumlah data
         $totalPengajuan = Pinjaman::count();
         $menunggu = Pinjaman::where('status', 'diajukan')->count();
         $disetujui = Pinjaman::where('status', 'disetujui')->count();
@@ -47,7 +44,6 @@ class PinjamanController extends Controller
         ));
     }
 
-    // Menampilkan form tambah
     public function create()
     {
         $anggotas = Anggota::orderBy('nama')->get();
@@ -55,7 +51,6 @@ class PinjamanController extends Controller
         return view('pinjaman.create', compact('anggotas'));
     }
 
-    // Menyimpan pengajuan pinjaman
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -75,7 +70,6 @@ class PinjamanController extends Controller
             ->with('success', 'Pengajuan pinjaman berhasil disimpan.');
     }
 
-    // Menampilkan detail pinjaman
     public function show(Pinjaman $pinjaman)
     {
         $pinjaman->load(['anggota', 'pengurus']);
@@ -83,7 +77,6 @@ class PinjamanController extends Controller
         return view('pinjaman.show', compact('pinjaman'));
     }
 
-    // Menampilkan form edit
     public function edit(Pinjaman $pinjaman)
     {
         abort_unless(
@@ -97,7 +90,6 @@ class PinjamanController extends Controller
         return view('pinjaman.edit', compact('pinjaman', 'anggotas'));
     }
 
-    // Memperbarui data pinjaman
     public function update(Request $request, Pinjaman $pinjaman)
     {
         abort_unless(
@@ -121,7 +113,6 @@ class PinjamanController extends Controller
             ->with('success', 'Data pinjaman berhasil diperbarui.');
     }
 
-    // Menghapus pengajuan pinjaman
     public function destroy(Pinjaman $pinjaman)
     {
         abort_unless(
@@ -135,9 +126,11 @@ class PinjamanController extends Controller
         return back()->with('success', 'Pengajuan pinjaman berhasil dihapus.');
     }
 
-    // Menyetujui pengajuan pinjaman
-    public function approve(Request $request, Pinjaman $pinjaman)
-    {
+    public function approve(
+        Request $request,
+        Pinjaman $pinjaman,
+        KoperasiWhatsAppService $whatsapp
+    ) {
         $validated = $request->validate([
             'jumlah_disetujui' => 'required|numeric|min:1',
             'catatan_persetujuan' => 'nullable|string|max:2000',
@@ -171,12 +164,17 @@ class PinjamanController extends Controller
             ]);
         });
 
+        $pinjaman->refresh();
+        $whatsapp->notifikasiPinjaman($pinjaman);
+
         return back()->with('success', 'Pinjaman berhasil disetujui.');
     }
 
-    // Menolak pengajuan pinjaman
-    public function reject(Request $request, Pinjaman $pinjaman)
-    {
+    public function reject(
+        Request $request,
+        Pinjaman $pinjaman,
+        KoperasiWhatsAppService $whatsapp
+    ) {
         $validated = $request->validate([
             'catatan_persetujuan' => 'required|string|max:2000',
         ]);
@@ -200,19 +198,18 @@ class PinjamanController extends Controller
             ]);
         });
 
+        $pinjaman->refresh();
+        $whatsapp->notifikasiPinjaman($pinjaman);
+
         return back()->with('success', 'Pengajuan pinjaman ditolak.');
     }
 
-    // Mencairkan pinjaman
     public function disburse(
         Pinjaman $pinjaman,
-        AngsuranService $angsuranService
+        AngsuranService $angsuranService,
+        KoperasiWhatsAppService $whatsapp
     ) {
-        DB::transaction(function () use (
-            $pinjaman,
-            $angsuranService
-        ) {
-
+        DB::transaction(function () use ($pinjaman, $angsuranService) {
             $data = Pinjaman::whereKey($pinjaman->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -223,25 +220,27 @@ class PinjamanController extends Controller
                 ]);
             }
 
-        // Membuat jadwal angsuran
-        $angsuranService->generate($data);
+            $angsuranService->generate($data);
 
-        // Mengubah status pinjaman
-        $data->update([
-            'status' => 'dicairkan',
-            'disbursed_at' => now(),
-        ]);
-    });
+            $data->update([
+                'status' => 'dicairkan',
+                'disbursed_at' => now(),
+            ]);
+        });
 
-    return back()->with(
-        'success',
-        'Pinjaman berhasil dicairkan dan jadwal angsuran dibuat.'
-    );
-}
+        $pinjaman->refresh();
+        $whatsapp->notifikasiPinjaman($pinjaman);
 
-    // Menandai pinjaman sudah lunas
-    public function markPaid(Pinjaman $pinjaman)
-    {
+        return back()->with(
+            'success',
+            'Pinjaman berhasil dicairkan dan jadwal angsuran dibuat.'
+        );
+    }
+
+    public function markPaid(
+        Pinjaman $pinjaman,
+        KoperasiWhatsAppService $whatsapp
+    ) {
         if ($pinjaman->status !== 'dicairkan') {
             throw ValidationException::withMessages([
                 'status' => 'Hanya pinjaman yang dicairkan dapat dilunasi.',
@@ -253,10 +252,12 @@ class PinjamanController extends Controller
             'lunas_at' => now(),
         ]);
 
+        $pinjaman->refresh();
+        $whatsapp->notifikasiPinjaman($pinjaman);
+
         return back()->with('success', 'Pinjaman berhasil dilunasi.');
     }
 
-    // Membatalkan pengajuan pinjaman
     public function cancel(Pinjaman $pinjaman)
     {
         if (!in_array($pinjaman->status, ['diajukan', 'disetujui'])) {

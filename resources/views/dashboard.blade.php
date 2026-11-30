@@ -507,7 +507,7 @@
 
                         {{-- Jenis simpanan --}}
                         <td>
-                            {{ $transaksi->jenis_simpanan ?? '-' }}
+                            {{ ucfirst($transaksi->jenis ?? '-') }}
                         </td>
 
                         {{-- Nominal --}}
